@@ -6,7 +6,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, TextareaState, Textarea } from "gpui-base";
 import { panes, exec, hc, run, settings, shared, theme } from "herdr";
-import { mode, tied, target, key, prFor, viewedOf, setViewed, commentsOf, setComments, onScreen, stacksFor, choose, showPanel } from "./state.js";
+import { mode, tied, target, key, prFor, viewedOf, setViewed, commentsOf, setComments, onScreen, groupsFor, choose, showPanel } from "./state.js";
 import { C, STATUS, anchor, message, loadDiffs, saveSent } from "./git.js";
 import { RepoView } from "./repo.js";
 
@@ -365,7 +365,7 @@ export class ReviewTab extends RepoView {
   // [ / ]: the previous / next open PR, through all the terminal's linked PRs, that has a local worktree; before the first,
   // its own worktree.
   stepPR(d, cx) {
-    const prs = stacksFor(tied()).flatMap((s) => s.prs).filter((p, i, a) => p.state === "OPEN" && p.dir && a.findIndex((q) => q.url === p.url) === i);
+    const prs = groupsFor(tied()).flatMap((s) => s.prs).filter((p, i, a) => p.state === "OPEN" && p.dir && a.findIndex((q) => q.url === p.url) === i);
     if (!prs.length) { this.say("note", "No linked PR with a local worktree: see the Linked PRs pane (⌘⇧K)"); cx.notify(); return; }
     const i = prs.findIndex((p) => p.url === target().pick?.url), j = Math.max(-1, Math.min(prs.length - 1, i + d));
     if (j !== i) choose(tied(), prs[j] ?? null);
@@ -488,9 +488,9 @@ export class ReviewTab extends RepoView {
       if (this.only) this.only = want.path; else this.fold[want.path] = false;
     }
     const can = this.canComment(), list = this.comments(), pr = prFor(target()), viewedMap = viewedOf(this.commentsKey);
-    const stacks = stacksFor(tied()), picked = target().pick?.url, all = stacks.flatMap((s) => s.prs);
-    const inStack = stacks.find((s) => s.prs.some((p) => p.url === picked));
-    const stackLabel = inStack ? `‹ ${inStack.prs.findIndex((p) => p.url === picked) + 1}/${inStack.prs.length} ›` : `${all.length} linked PR${all.length === 1 ? "" : "s"}`;
+    const groups = groupsFor(tied()), picked = target().pick?.url, all = groups.flatMap((s) => s.prs);
+    const inGroup = groups.find((s) => s.prs.some((p) => p.url === picked));
+    const groupLabel = inGroup ? `‹ ${inGroup.prs.findIndex((p) => p.url === picked) + 1}/${inGroup.prs.length} ›` : `${all.length} linked PR${all.length === 1 ? "" : "s"}`;
     this.layout(list, viewedMap);
     this.applyMoves();
     // From the loaded diff's file entries (new files' line counts are set there).
@@ -518,7 +518,7 @@ export class ReviewTab extends RepoView {
         .when(add > 0, (e) => e.child(div().text_size(11).text_color(C.green).child(`+${add}`)))
         .when(del > 0, (e) => e.child(div().text_size(11).text_color(C.red).child(`−${del}`)))
         .child(div().text_size(10.5).text_color(t.dim).child(mode() === "branch" ? `vs ${this.baseName ?? "origin/main"}` : mode() === "sent" ? "since your last send" : "uncommitted"))
-        .when(all.length > 0, (e) => e.child(chip("stack", stackLabel, t.foreground, () => showPanel("stack")).tooltip("[ ] previous / next linked PR · click: the Linked PRs pane")))
+        .when(all.length > 0, (e) => e.child(chip("stack", groupLabel, t.foreground, () => showPanel("stack")).tooltip("[ ] previous / next linked PR · click: the Linked PRs pane")))
         .when(Boolean(pr), (e) => e.child(chip("pr", pr.label ?? `#${pr.number}`, TONE[pr.tone] ?? t.muted, () => { exec("open", [pr.url]).catch(() => null); })))
         .child(div().flex_1())
         .child(chip("keys", "? keys", null, (_e, cx) => { this.help = !this.help; cx.notify(); }))

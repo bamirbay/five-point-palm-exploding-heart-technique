@@ -1,5 +1,5 @@
 // The Linked PRs pane (right panel, ⌘⇧K): where you choose what the focused agent's review shows. First its own
-// worktree, then its linked PRs (state.js stacksFor: its labels, its own branch's stack, its sub-agents' PRs; each with
+// worktree, then its linked PRs (state.js groupsFor: its labels, its own branch's group, its sub-agents' PRs; each with
 // its GitHub stack, else its base -> branch chain), each group from the one on main up, from any repo. A click chooses
 // it (state.js choose) and opens the review tab; the Changes sidebar shows the same. Comments sent from a PR's review go
 // to the agent and name the PR. Below: your other open PRs and stacks, to link (the same label agents set themselves
@@ -7,27 +7,28 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar } from "gpui-base";
 import { exec, panes, spaces, theme } from "herdr";
-import { target, stacksFor, allGroups, link, openTab, viewOf, choose, commentsOf, stackUrl } from "./state.js";
+import { target, groupsFor, allGroups, link, linkKey, openTab, viewOf, choose, commentsOf, stackUrl } from "./state.js";
 import { C } from "./git.js";
 
 const FAILED = new Set(["FAILURE", "ERROR"]), MERGED = "#a371f7";
 // "[Area] [5/8] feat(api): add y" -> "add y".
 const short = (title) => title.replace(/^(\[[^\]]*\]\s*)+/, "").replace(/^\w+(\([^)]*\))?!?:\s*/, "");
-// A stack's name: the [tag] or commit scope most of its titles share ("Entity Parsing", "coding-agent-insights"), else
-// its first PR's title.
+// A group's name: the [tag] or commit scope most of its titles share ("Entity Parsing", "coding-agent-insights"), else
+// its first PR's title (a lone PR's title, always).
 const tag = (title) => /^\[([^\]]+)\]/.exec(title)?.[1] ?? /^\w+\(([^)]+)\)!?:/.exec(title)?.[1] ?? null;
-function stackName(prs) {
+function groupName(prs) {
   const count = {};
   for (const p of prs) { const k = tag(p.title); if (k) count[k] = (count[k] ?? 0) + 1; }
   const [best, n] = Object.entries(count).sort((a, b) => b[1] - a[1])[0] ?? [];
-  return n * 2 > prs.length ? best : short(prs[0].title);
+  return prs.length > 1 && n * 2 > prs.length ? best : short(prs[0].title);
 }
 if (short("[Entity Parsing] [5/8] feat(api): expose x") !== "expose x" || short("fix: y") !== "y"
-  || stackName([{ title: "[Entity Parsing] [5/8] feat(api): a" }, { title: "[Entity Parsing] [6/8] feat(api): b" }]) !== "Entity Parsing"
-  || stackName([{ title: "feat(core): a" }, { title: "feat(cai): b" }, { title: "feat(cai): c" }]) !== "cai"
-  || stackName([{ title: "feat(x): add a" }, { title: "feat(y): b" }]) !== "add a") throw new Error("stack title self-check failed");
+  || groupName([{ title: "[Entity Parsing] [5/8] feat(api): a" }, { title: "[Entity Parsing] [6/8] feat(api): b" }]) !== "Entity Parsing"
+  || groupName([{ title: "feat(core): a" }, { title: "feat(cai): b" }, { title: "feat(cai): c" }]) !== "cai"
+  || groupName([{ title: "feat(x): add a" }, { title: "feat(y): b" }]) !== "add a" || groupName([{ title: "[X] feat(a): b" }]) !== "b") throw new Error("group name self-check failed");
 
-export class StackPane {
+// The persisted names stay "stack": the panel's view id, my-tabs.stack and the stack.* labels.
+export class LinkedPane {
   constructor(cx) { this.handle = cx.focus_handle(); this.note = null; }
   command(name) { if (name === "focus") this.handle.focus(); }
 
@@ -37,7 +38,7 @@ export class StackPane {
   }
 
   render(cx) {
-    const t = theme(), terminal = target().terminal, stacks = stacksFor(terminal), picked = viewOf(terminal).pr?.url;
+    const t = theme(), terminal = target().terminal, groups = groupsFor(terminal), picked = viewOf(terminal).pr?.url;
     const pane = panes().find((p) => p.terminal === terminal), tab = spaces().flatMap((s) => s.tabs).find((x) => x.id === pane?.tab);
     const chip = (id, label, action) => div().id(id).flex_none().px(6).py(1).rounded(4).border_1().border_color(t.border).text_size(12).text_color(t.dim)
       .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { cx.stop_propagation(); action(cx); }).child(label);
@@ -66,7 +67,7 @@ export class StackPane {
     };
     // A group's line: repo, name (a GitHub stack's name opens its page), then what goes on the right. Section headings
     // and Link rows share it.
-    const stackLine = (id, prs, name, ...right) => {
+    const groupLine = (id, prs, name, ...right) => {
       const url = stackUrl(prs[0]);
       return h_flex().id(id).flex_none().h(28).px(8).gap(8).items_center()
         .child(div().flex_none().text_size(12).font_semibold().child(prs[0].repo))
@@ -75,32 +76,31 @@ export class StackPane {
             .on_click((_e, cx) => { cx.stop_propagation(); exec("open", [url]).catch(() => null); }))))
         .children(right.filter(Boolean));
     };
-    // The label names the repo too: PR #12 of two repos would share stack.12.
-    const stackRow = (s) => stackLine(`link-${s[0].url}`, s, s.length > 1 ? stackName(s) : short(s[0].title),
-      chip(`do-link-${s[0].url}`, "Link", (cx) => this.act(cx, () => link(terminal, `stack.${s[0].repo}-${s[0].stack ? `s${s[0].stack}` : s[0].number}`, stackUrl(s[0]) ?? s.at(-1).url))));
+    const linkRow = (s) => groupLine(`link-${s[0].url}`, s, groupName(s),
+      chip(`do-link-${s[0].url}`, "Link", (cx) => this.act(cx, () => link(terminal, linkKey(s[0]), stackUrl(s[0]) ?? s.at(-1).url))));
     // A group's heading (its name when more than one PR, the sub-agent it came from, its GitHub stack's number) and its
     // PRs. Unlink when a label made it (not for the agent's own branch's group or a sub-agent's).
     const unlink = (s, si) => s.key && chip(`unlink-${si}`, "Unlink", (cx) => this.act(cx, () => link(terminal, s.key, null)));
     const section = (s, si) => [
-      s.prs.length ? stackLine(`sec-${si}`, s.prs, s.prs.length > 1 ? stackName(s.prs) : "",
+      s.prs.length ? groupLine(`sec-${si}`, s.prs, s.prs.length > 1 ? groupName(s.prs) : "",
         s.via && div().flex_none().text_size(11).text_color(t.dim).child(`from ${s.via}`),
         s.prs[0].stack && chip(`gh-stack-${si}`, `#${s.prs[0].stack}`, () => { exec("open", [stackUrl(s.prs[0])]).catch(() => null); }).tooltip("Open the stack on GitHub"), unlink(s, si)).mt(10)
         : h_flex().id(`sec-${si}`).flex_none().h(28).px(8).gap(8).items_center().mt(10)
           .child(div().flex_1().text_size(12).text_color(t.muted).child("Linked PR no longer open")).children([unlink(s, si)].filter(Boolean)),
       ...s.prs.map(row(si)),
     ];
-    const shown = new Set(stacks.flatMap((s) => s.prs.map((p) => p.url)));
+    const shown = new Set(groups.flatMap((s) => s.prs.map((p) => p.url)));
     const others = terminal ? allGroups().filter((s) => !shown.has(s[0].url)) : [];
     const who = tab?.name || pane?.program?.name || terminal;
-    const status = !terminal ? "Focus an agent" : !stacks.length ? "No linked PRs" : `comments go to ${who}`;
+    const status = !terminal ? "Focus an agent" : !groups.length ? "No linked PRs" : `comments go to ${who}`;
     const label = (text) => div().px(8).pt(16).pb(4).text_size(11).text_color(t.dim).child(text);
-    // The agent's own changes: what its review shows unless a stack PR is chosen.
+    // The agent's own changes: what its review shows unless a linked PR is chosen.
     const own = terminal && h_flex().id("own").flex_none().h(28).px(8).gap(8).items_center().rounded(7).cursor_pointer()
       .when(!picked, (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover)).on_click(() => { choose(terminal, null); openTab(); })
       .child(div().flex_none().text_size(12).font_semibold().child("This worktree"))
       .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.muted).child(pane?.branch ?? ""));
-    const body = [...(own ? [own] : []), ...stacks.flatMap(section), ...(others.length ? [label(stacks.length ? "Link another" : "Link one of your PRs"), ...others.map(stackRow)] : [])];
-    if (terminal && !stacks.length && !others.length) body.push(dim("You have no open PRs."));
+    const body = [...(own ? [own] : []), ...groups.flatMap(section), ...(others.length ? [label(groups.length ? "Link another" : "Link one of your PRs"), ...others.map(linkRow)] : [])];
+    if (terminal && !groups.length && !others.length) body.push(dim("You have no open PRs."));
 
     return v_flex().id("stack").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border)
       .text_color(t.foreground).text_size(13).track_focus(this.handle)

@@ -1,6 +1,6 @@
 // Work: your GitHub PRs and Linear issues, each tied to the session working on it. One mod, by props:
 // - view "badge" (status bar, always on screen): polls GitHub every 2 min and Linear every 5 and posts PR alerts;
-//   it is the one source of PR facts: other mods read work.prs (label, tone, base) and work.needsYou;
+//   it is the one source of PR facts: other mods read work.prs (label, tone, base, dir, group) and work.needsYou;
 // - view "prs" / "linear" (right panel stack children): the lists, from what the badge stores. A PR's click opens its
 //   review in the session it belongs to (ownerOf), through the review mod.
 // The tab bar (my-tabs) owns showing and hiding the panes.
@@ -60,6 +60,7 @@ async function fetchPRs() {
   };
   const list = (s) => (s?.nodes ?? []).filter((n) => n?.number).map(pr);
   const open = list(d.open), merged = list(d.merged), all = [...open, ...merged];
+  for (const p of open) p.group = groupOf(p, open);
   // Each PR's local worktree (dir): the Stack review reads open PRs' code there, Clean up removes merged ones'.
   // shortcut: looked up once per poll, so a worktree made since shows after the next one (or Refresh).
   const repos = [...new Set(all.map((p) => p.repo))];
@@ -71,6 +72,22 @@ async function fetchPRs() {
     if (n?.stack) stacks[`${n.repository.nameWithOwner}#${n.stack.number}`] ??= n.stack.entries.nodes.map((e) => ({ position: e.position, ...e.pullRequest }));
   }
   return { at: Date.now(), open, merged, stacks, warning: j.errors?.[0]?.message ?? null };
+}
+
+// An open PR's group, the id that both mods compare (shared() gives each caller its own copy of the PRs): its GitHub
+// stack's URL, else the URL of the bottom PR of its base -> branch chain in its repo. The review mod's Linked PRs pane
+// shows a group together.
+export function groupOf(p, open) {
+  if (p.stack) return `https://github.com/${p.owner}/stack/${p.stack}`;
+  const seen = new Set([p.url]);
+  let x = p;
+  for (let y; (y = open.find((z) => z.owner === x.owner && !z.stack && z.branch === x.base)) && !seen.has(y.url); x = y) seen.add(y.url);
+  return x.url;
+}
+{
+  const o = [{ url: "a", owner: "o", branch: "ba", base: "main" }, { url: "b", owner: "o", branch: "bb", base: "ba" }, { url: "c", owner: "o", branch: "bc", base: "bb" },
+    { url: "s", owner: "o", stack: 4 }, { url: "x", owner: "o", branch: "bx", base: "by" }, { url: "y", owner: "o", branch: "by", base: "bx" }];
+  if (groupOf(o[2], o) !== "a" || groupOf(o[0], o) !== "a" || groupOf(o[3], o) !== "https://github.com/o/stack/4" || !["x", "y"].includes(groupOf(o[4], o))) throw new Error("groupOf self-check failed");
 }
 
 // What every view shows for a PR: "#12 ✓ approved". tone "bad" (CI failed, changes requested) is red, "good" (approved) green.
@@ -197,35 +214,24 @@ function goTo(s) { run("space.select", { id: s.space.id }); run("tab.select", { 
 
 // The open PR whose worktree a folder is in: the deepest, as a repo's main checkout holds its .worktrees/*.
 const prIn = (cwd, open) => open.filter((p) => p.dir && (cwd === p.dir || cwd?.startsWith(`${p.dir}/`))).sort((a, b) => b.dir.length - a.dir.length)[0] ?? null;
-// Whether a link label's URL takes in p: p itself, its GitHub stack or a PR of it, or a PR of its base -> branch chain
-// (the review mod's state.js chain(): PRs below or above).
-function links(url, p, open) {
-  if (url === p.url || (p.stack && url === `https://github.com/${p.owner}/stack/${p.stack}`)) return true;
-  const seed = open.find((x) => x.url === url);
-  if (!seed || seed.owner !== p.owner) return false;
-  if (seed.stack || p.stack) return seed.stack === p.stack;
-  const down = (x) => { const out = []; for (; x && !out.includes(x); x = open.find((y) => y.owner === x.owner && !y.stack && y.branch === x.base)) out.push(x); return out; };
-  return down(seed).includes(p) || down(p).includes(seed);
-}
-{
-  const o = [{ url: "a", owner: "o", branch: "ba", base: "main" }, { url: "b", owner: "o", branch: "bb", base: "ba" }, { url: "c", owner: "o", branch: "bc", base: "main" }, { url: "s1", owner: "o", stack: 4 }, { url: "s2", owner: "o", stack: 4 }];
-  if (!links("b", o[0], o) || !links("a", o[1], o) || links("b", o[2], o) || !links("https://github.com/o/stack/4", o[4], o) || !links("s1", o[4], o) || links("a", o[3], o)) throw new Error("links self-check failed");
-}
-// The session a PR belongs to, as the review mod's Linked PRs pane links them (state.js stacksFor; mods can't import
-// each other's files, so keep the two in step): the one on its branch, an agent whose stack.* labels link it, the
-// nearest session above a sub-agent working in its worktree. An agent among them first.
+// The session a PR belongs to, by the rules of the review mod's Linked PRs pane (state.js groupsFor; mods can't import
+// each other's files, so keep the two in step): the one on its branch; else one whose own PR, stack.* label or
+// sub-agent's PR is in the PR's group. An agent among them first. PRs compare by URL and group, never as objects.
 function ownerOf(p, open) {
   const all = terminals(), session = (k) => sessionWhere((x) => x.terminal === k.address);
+  const inGroup = (url) => Boolean(p.group) && (url === p.group || open.find((x) => x.url === url)?.group === p.group);
   const above = (k) => { for (; k; k = all.find((x) => x.address === k.parent)) { const s = session(k); if (s) return s; } return null; };
   const found = [
     sessionWhere((x) => isPR(p, x.branch, x.cwd)),
-    ...all.filter((k) => Object.entries(k.labels ?? {}).some(([key, url]) => /^stack(\..+)?$/.test(key) && url && links(url, p, open))).map(session),
-    ...all.filter((k) => prIn(k.cwd, open) === p).map(above),
+    sessionWhere((x) => inGroup(open.find((q) => isPR(q, x.branch, x.cwd))?.url)),
+    ...all.filter((k) => Object.entries(k.labels ?? {}).some(([key, url]) => /^stack(\..+)?$/.test(key) && url && inGroup(url))).map(session),
+    ...all.filter((k) => inGroup(prIn(k.cwd, open)?.url)).map(above),
   ].filter(Boolean);
   return found.find((s) => s.pane.status) ?? found[0] ?? null;
 }
-// Opens a session's review tab through the review mod's launcher, showing p's worktree (null: the session's own).
-const openReview = (s, p) => openOverlay({ mod: "review", kind: "popup", width: 1, height: 1, props: { terminal: s.pane.terminal, pr: p && { url: p.url, branch: p.branch, dir: p.dir } } });
+// Opens a session's review tab through the review mod's launcher, showing the PR at prUrl (null: the session's own
+// worktree).
+const openReview = (s, prUrl) => openOverlay({ mod: "review", kind: "popup", width: 1, height: 1, props: { terminal: s.pane.terminal, pr: prUrl } });
 // The name the agents list shows: the tab's own name, else the program's live title (Claude's session title).
 const sessionName = (s) => {
   const prog = s.pane.program?.name, live = (s.pane.title ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
@@ -406,7 +412,7 @@ export default class Work extends View {
     // Comments go only to an agent: pasted into a plain shell, every line would run as a command.
     const agent = s?.pane.status ? s : null;
     return v_flex().id(`pr-${p.url}`).flex_none().px(8).py(6).gap(3).rounded(7).cursor_pointer().hover((e) => e.bg(t.hover))
-      .on_click(() => (toReview ? openReview(s, own ? null : p) : github()))
+      .on_click(() => (toReview ? openReview(s, own ? null : p.url) : github()))
       .tooltip(toReview ? `Review in ${sessionName(s)}` : "Open on GitHub")
       .child(h_flex().gap(6).items_center().min_w(0)
         .child(merged ? div().w(14).flex_none().text_color(C.blue).child("⇣") : this.ciMark(t, p.ci))

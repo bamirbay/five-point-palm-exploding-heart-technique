@@ -70,7 +70,7 @@ export class ReviewList extends RepoView {
         .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).when(this.switching(), (e) => e.opacity(0.55)).children(this.files.map((f) => {
           const parts = f.path.split("/"), name = parts.pop();
           return h_flex().id(`change-${f.path}`).h(28).flex_none().px(8).gap(8).items_center().rounded(7).cursor_pointer()
-            .when(openPath === f.path, (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover)).on_click(() => openTab(f.path))
+            .when(openPath === f.path, (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover)).on_click(() => openTab({ path: f.path }))
             .child(div().w(14).text_size(11).font_semibold().text_color(STATUS[f.status] ?? t.dim).child(f.status))
             .child(h_flex().flex_1().min_w(0).child(div().text_color(t.dim).truncate().child(parts.length ? parts.join("/") + "/" : "")).child(div().max_w(260).min_w(0).truncate().child(name)))
             .when(Boolean(perFile[f.path]), (e) => e.child(div().px(4).rounded(4).bg(C.comment).text_size(10.5).text_color(t.foreground).child(`${perFile[f.path]} ›`)))
