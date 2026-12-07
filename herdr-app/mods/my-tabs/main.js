@@ -116,7 +116,7 @@ export default class Tabs extends View {
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .child(panelButton("prs", "PRs", "mods/my-tabs/pr.svg", needsYou))
-      .child(panelButton("stack", "Stack", "mods/my-tabs/stack.svg"))
+      .child(panelButton("stack", "Linked PRs", "mods/my-tabs/stack.svg"))
       .child(panelButton("linear", "Linear", "mods/my-tabs/linear.svg"))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/my-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))

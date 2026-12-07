@@ -1,5 +1,5 @@
 // The right sidebar (Changes): the files of what the focused terminal's review shows (a review tab's terminal while one
-// is focused; its own worktree or the stack PR chosen in the Stack pane), its Branch / Uncommitted / Since sent switch,
+// is focused; its own worktree or the linked PR chosen in the Linked PRs pane), its Branch / Uncommitted / Since sent switch,
 // and commit. Clicking a file opens that terminal's review tab at the file; it never changes what the review shows.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input, Scrollbar } from "gpui-base";
@@ -55,7 +55,7 @@ export class ReviewList extends RepoView {
       .when(mode() === id, (e) => e.bg(t.selected).text_color(t.foreground))
       .when(mode() !== id, (e) => e.text_color(t.dim).hover((s) => s.text_color(t.foreground)))
       .on_click(() => setView(target().terminal, { mode: id })).child(label);
-    // What this review shows: the stack PR chosen in the Stack pane, or the terminal's own worktree.
+    // What this review shows: the linked PR chosen in the Linked PRs pane, or the terminal's own worktree.
     const tg = target(), pr = tg.pick && prFor(tg), what = tg.terminal ? (pr ? `#${pr.number} ${pr.title}` : "This worktree") : null;
     const empty = this.error || (this.loading ? "Loading changes…" : this.root ? ({ branch: "No changes on this branch", uncommitted: "No uncommitted changes", sent: "No changes since your last send" }[mode()]) : "No folder");
     return this.notes(this.frame(t, cx)

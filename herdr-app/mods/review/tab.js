@@ -16,7 +16,7 @@ const KEYS = [
   ["j k  ↓ ↑", "next / previous line"], ["shift ↓ ↑", "extend the selection"], ["J K", "next / previous file"],
   ["space  shift-space", "page down / up"], ["g G", "top / bottom"], ["a  ⌘⇧C", "comment on the selection (double-click a line)"],
   ["v  ⌘E", "mark the file viewed"], ["o  ⌘⇧E", "only this file"], ["⌘↵", "send the comments"], ["p", "preview the message first, again to send"],
-  ["[ ]", "previous / next PR of the agent's stacks"], ["esc", "close · clear the selection"], ["?", "these keys"],
+  ["[ ]", "previous / next linked PR of the agent"], ["esc", "close · clear the selection"], ["?", "these keys"],
 ];
 
 // A row's identity across rebuilds: its file, kind and line number (hunk and note rows by their text).
@@ -359,14 +359,14 @@ export class ReviewTab extends RepoView {
     cx.notify();
   }
 
-  // A stack PR's comments say which PR and worktree: file paths are the same in every worktree.
+  // A linked PR's comments say which PR and worktree: file paths are the same in every worktree.
   where() { const t = target(), p = t.pick && prFor(t); return p ? `PR #${p.number} (${p.branch}, worktree ${this.root})` : null; }
 
-  // [ / ]: the previous / next open PR, through all the terminal's stacks, that has a local worktree; before the first, its
-  // own worktree.
+  // [ / ]: the previous / next open PR, through all the terminal's linked PRs, that has a local worktree; before the first,
+  // its own worktree.
   stepPR(d, cx) {
     const prs = stacksFor(tied()).flatMap((s) => s.prs).filter((p, i, a) => p.state === "OPEN" && p.dir && a.findIndex((q) => q.url === p.url) === i);
-    if (!prs.length) { this.say("note", "No stack with local worktrees: see the Stack pane (⌘⇧K)"); cx.notify(); return; }
+    if (!prs.length) { this.say("note", "No linked PR with a local worktree: see the Linked PRs pane (⌘⇧K)"); cx.notify(); return; }
     const i = prs.findIndex((p) => p.url === target().pick?.url), j = Math.max(-1, Math.min(prs.length - 1, i + d));
     if (j !== i) choose(tied(), prs[j] ?? null);
   }
@@ -490,7 +490,7 @@ export class ReviewTab extends RepoView {
     const can = this.canComment(), list = this.comments(), pr = prFor(target()), viewedMap = viewedOf(this.commentsKey);
     const stacks = stacksFor(tied()), picked = target().pick?.url, all = stacks.flatMap((s) => s.prs);
     const inStack = stacks.find((s) => s.prs.some((p) => p.url === picked));
-    const stackLabel = inStack ? `‹ ${inStack.prs.findIndex((p) => p.url === picked) + 1}/${inStack.prs.length} ›` : stacks.length > 1 ? `${stacks.length} stacks` : `stack · ${all.length} PRs`;
+    const stackLabel = inStack ? `‹ ${inStack.prs.findIndex((p) => p.url === picked) + 1}/${inStack.prs.length} ›` : `${all.length} linked PR${all.length === 1 ? "" : "s"}`;
     this.layout(list, viewedMap);
     this.applyMoves();
     // From the loaded diff's file entries (new files' line counts are set there).
@@ -518,7 +518,7 @@ export class ReviewTab extends RepoView {
         .when(add > 0, (e) => e.child(div().text_size(11).text_color(C.green).child(`+${add}`)))
         .when(del > 0, (e) => e.child(div().text_size(11).text_color(C.red).child(`−${del}`)))
         .child(div().text_size(10.5).text_color(t.dim).child(mode() === "branch" ? `vs ${this.baseName ?? "origin/main"}` : mode() === "sent" ? "since your last send" : "uncommitted"))
-        .when(all.length > 0, (e) => e.child(chip("stack", stackLabel, t.foreground, () => showPanel("stack")).tooltip("[ ] previous / next PR · click: the Stack pane")))
+        .when(all.length > 0, (e) => e.child(chip("stack", stackLabel, t.foreground, () => showPanel("stack")).tooltip("[ ] previous / next linked PR · click: the Linked PRs pane")))
         .when(Boolean(pr), (e) => e.child(chip("pr", pr.label ?? `#${pr.number}`, TONE[pr.tone] ?? t.muted, () => { exec("open", [pr.url]).catch(() => null); })))
         .child(div().flex_1())
         .child(chip("keys", "? keys", null, (_e, cx) => { this.help = !this.help; cx.notify(); }))

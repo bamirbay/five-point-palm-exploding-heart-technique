@@ -1,13 +1,14 @@
 // Work: your GitHub PRs and Linear issues, each tied to the session working on it. One mod, by props:
 // - view "badge" (status bar, always on screen): polls GitHub every 2 min and Linear every 5 and posts PR alerts;
 //   it is the one source of PR facts: other mods read work.prs (label, tone, base) and work.needsYou;
-// - view "prs" / "linear" (right panel stack children): the lists, from what the badge stores.
+// - view "prs" / "linear" (right panel stack children): the lists, from what the badge stores. A PR's click opens its
+//   review in the session it belongs to (ownerOf), through the review mod.
 // The tab bar (my-tabs) owns showing and hiding the panes.
 // Shared: work.prs, work.issues, work.snap (last PR states, for alerts), work.sent (review threads sent to sessions),
 // work.needsYou (any open PR needs you).
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { panes, spaces, focused, run, exec, hc, home, theme, shared, setShared, notify, props } from "herdr";
+import { panes, spaces, terminals, focused, run, exec, hc, home, theme, shared, setShared, notify, props, openOverlay } from "herdr";
 
 // Settings: change to yours.
 const REPOS_DIR = "Developer/repos"; // under your home: where your git clones live (each PR's local worktree is found there)
@@ -184,7 +185,7 @@ async function openLinear(url) {
 
 // The terminal pane that matches (agents first), with its tab and space.
 function sessionWhere(match) {
-  const p = panes().filter((x) => x.terminal && x.branch && match(x)).sort((a, b) => Boolean(b.status) - Boolean(a.status))[0];
+  const p = panes().filter((x) => x.terminal && match(x)).sort((a, b) => Boolean(b.status) - Boolean(a.status))[0];
   if (!p) return null;
   for (const s of spaces()) { const tab = s.tabs.find((t) => t.id === p.tab); if (tab) return { pane: p, tab, space: s }; }
   return null;
@@ -193,6 +194,38 @@ function sessionWhere(match) {
 const isPR = (p, branch, cwd) => p.branch === branch && (cwd ?? "").split("/").includes(p.repo);
 if (!isPR({ branch: "b", repo: "r" }, "b", "/x/r/.worktrees/b") || isPR({ branch: "b", repo: "r" }, "b", "/x/other/.worktrees/b")) throw new Error("isPR self-check failed");
 function goTo(s) { run("space.select", { id: s.space.id }); run("tab.select", { id: s.tab.id }); run("pane.focus", { pane: s.pane.pane }); }
+
+// The open PR whose worktree a folder is in: the deepest, as a repo's main checkout holds its .worktrees/*.
+const prIn = (cwd, open) => open.filter((p) => p.dir && (cwd === p.dir || cwd?.startsWith(`${p.dir}/`))).sort((a, b) => b.dir.length - a.dir.length)[0] ?? null;
+// Whether a link label's URL takes in p: p itself, its GitHub stack or a PR of it, or a PR of its base -> branch chain
+// (the review mod's state.js chain(): PRs below or above).
+function links(url, p, open) {
+  if (url === p.url || (p.stack && url === `https://github.com/${p.owner}/stack/${p.stack}`)) return true;
+  const seed = open.find((x) => x.url === url);
+  if (!seed || seed.owner !== p.owner) return false;
+  if (seed.stack || p.stack) return seed.stack === p.stack;
+  const down = (x) => { const out = []; for (; x && !out.includes(x); x = open.find((y) => y.owner === x.owner && !y.stack && y.branch === x.base)) out.push(x); return out; };
+  return down(seed).includes(p) || down(p).includes(seed);
+}
+{
+  const o = [{ url: "a", owner: "o", branch: "ba", base: "main" }, { url: "b", owner: "o", branch: "bb", base: "ba" }, { url: "c", owner: "o", branch: "bc", base: "main" }, { url: "s1", owner: "o", stack: 4 }, { url: "s2", owner: "o", stack: 4 }];
+  if (!links("b", o[0], o) || !links("a", o[1], o) || links("b", o[2], o) || !links("https://github.com/o/stack/4", o[4], o) || !links("s1", o[4], o) || links("a", o[3], o)) throw new Error("links self-check failed");
+}
+// The session a PR belongs to, as the review mod's Linked PRs pane links them (state.js stacksFor; mods can't import
+// each other's files, so keep the two in step): the one on its branch, an agent whose stack.* labels link it, the
+// nearest session above a sub-agent working in its worktree. An agent among them first.
+function ownerOf(p, open) {
+  const all = terminals(), session = (k) => sessionWhere((x) => x.terminal === k.address);
+  const above = (k) => { for (; k; k = all.find((x) => x.address === k.parent)) { const s = session(k); if (s) return s; } return null; };
+  const found = [
+    sessionWhere((x) => isPR(p, x.branch, x.cwd)),
+    ...all.filter((k) => Object.entries(k.labels ?? {}).some(([key, url]) => /^stack(\..+)?$/.test(key) && url && links(url, p, open))).map(session),
+    ...all.filter((k) => prIn(k.cwd, open) === p).map(above),
+  ].filter(Boolean);
+  return found.find((s) => s.pane.status) ?? found[0] ?? null;
+}
+// Opens a session's review tab through the review mod's launcher, showing p's worktree (null: the session's own).
+const openReview = (s, p) => openOverlay({ mod: "review", kind: "popup", width: 1, height: 1, props: { terminal: s.pane.terminal, pr: p && { url: p.url, branch: p.branch, dir: p.dir } } });
 // The name the agents list shows: the tab's own name, else the program's live title (Claude's session title).
 const sessionName = (s) => {
   const prog = s.pane.program?.name, live = (s.pane.title ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
@@ -363,17 +396,22 @@ export default class Work extends View {
         .child(this.chip(t, `clean-no-${p.url}`, "Cancel", null, (cx) => { this.confirm = null; cx.notify(); })));
   }
 
+  // A click opens the PR's review in its session (its own worktree when on the PR's branch, else the PR's local
+  // worktree); a merged PR, or one with no session or worktree, opens on GitHub, as #N always does.
   prRow(t, p, merged) {
-    const s = sessionWhere((x) => isPR(p, x.branch, x.cwd)), dir = merged ? p.dir : null;
+    const s = ownerOf(p, shared("work.prs")?.open ?? []), dir = merged ? p.dir : null;
+    const own = Boolean(s) && isPR(p, s.pane.branch, s.pane.cwd), toReview = !merged && Boolean(s) && (own || Boolean(p.dir));
+    const github = () => { exec("open", [p.url]).catch(() => null); };
     const review = p.review === "APPROVED" ? ["approved", C.green] : p.review === "CHANGES_REQUESTED" ? ["changes requested", C.red] : null;
     // Comments go only to an agent: pasted into a plain shell, every line would run as a command.
     const agent = s?.pane.status ? s : null;
     return v_flex().id(`pr-${p.url}`).flex_none().px(8).py(6).gap(3).rounded(7).cursor_pointer().hover((e) => e.bg(t.hover))
-      .on_click(() => { exec("open", [p.url]).catch(() => null); })
+      .on_click(() => (toReview ? openReview(s, own ? null : p) : github()))
+      .tooltip(toReview ? `Review in ${sessionName(s)}` : "Open on GitHub")
       .child(h_flex().gap(6).items_center().min_w(0)
         .child(merged ? div().w(14).flex_none().text_color(C.blue).child("⇣") : this.ciMark(t, p.ci))
-        .child(div().flex_none().text_color(t.dim).text_size(12).child(`#${p.number}`))
-        .child(div().flex_1().min_w(0).truncate().child(p.title)))
+        .child(div().flex_1().min_w(0).truncate().child(p.title))
+        .child(this.chip(t, `gh-${p.url}`, `#${p.number}`, null, github).tooltip("Open on GitHub")))
       .child(h_flex().pl(20).gap(5).items_center().min_w(0).text_size(11).text_color(t.dim)
         .child(div().flex_1().min_w(0).truncate().child(`${p.repo} · ${p.branch.replace(/^[^/]+\//, "")}`))
         .when(p.draft, (e) => e.child(this.chip(t, `draft-${p.url}`, "draft")))

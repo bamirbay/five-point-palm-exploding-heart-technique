@@ -40,8 +40,10 @@ export function prFor({ branch, cwd }) {
   return [...(all?.open ?? []), ...(all?.merged ?? [])].find((p) => p.branch === branch && parts.includes(p.repo)) ?? null;
 }
 
-// ---- Stacks: GitHub's stacks of open PRs (p.stack, p.position, from the work badge's poll); for PRs in none, the PRs
-// chained by base -> branch. An agent has the ones its labels name, and the one its own branch is in.
+// ---- Linked PRs, in groups: GitHub's stacks of open PRs (p.stack, p.position, from the work badge's poll); for PRs in
+// none, the PRs chained by base -> branch (a lone PR is a group of one). An agent has the groups its labels name, the
+// one its own branch is in, and its sub-agents' PRs'. Any repo: a group is one repo's, an agent's can span repos.
+// The work mod's PR pane matches the same links in ownerOf (mods can't import each other's files): keep them in step.
 
 const openPRs = () => shared("work.prs")?.open ?? [];
 const ghStacks = () => shared("work.prs")?.stacks ?? {};
@@ -60,22 +62,27 @@ export function chain(p, all = openPRs(), stacks = ghStacks()) {
   up(p);
   return out;
 }
-// Every stack of 2+ open PRs: GitHub's, then chains from each bottom PR of the rest (one whose base is no PR's branch).
-export function allStacks(all = openPRs(), stacks = ghStacks()) {
+// Every group of open PRs: GitHub's stacks, then chains from each bottom PR of the rest (one whose base is no PR's
+// branch), lone PRs included.
+export function allGroups(all = openPRs(), stacks = ghStacks()) {
   const gh = new Map(), loose = all.filter((p) => !p.stack);
   for (const p of all) if (p.stack) gh.set(stackUrl(p), chain(p, all, stacks));
   const bottoms = loose.filter((p) => !loose.some((y) => y.owner === p.owner && y.branch === p.base));
-  return [...gh.values(), ...bottoms.map((p) => chain(p, all, stacks))].filter((s) => s.length > 1);
+  return [...gh.values(), ...bottoms.map((p) => chain(p, all, stacks))];
 }
+// The open PR whose worktree a folder is in: the deepest, as a repo's main checkout holds its .worktrees/*.
+export const prIn = (cwd, all) => all.filter((p) => p.dir && (cwd === p.dir || cwd?.startsWith(`${p.dir}/`))).sort((a, b) => b.dir.length - a.dir.length)[0] ?? null;
+if (prIn("/r/.worktrees/a/src", [{ dir: "/r" }, { dir: "/r/.worktrees/a" }])?.dir !== "/r/.worktrees/a" || prIn("/r/.worktrees/ab", [{ dir: "/r/.worktrees/a" }])) throw new Error("prIn self-check failed");
 
 // The PR a stack label points at: a GitHub stack URL (.../owner/repo/stack/N) names any PR of that stack.
 function seedOf(url, all) {
   const m = /github\.com\/([^/]+\/[^/]+)\/stack\/(\d+)/.exec(url);
   return m ? all.find((p) => p.owner === m[1] && p.stack === Number(m[2])) : all.find((p) => p.url === url);
 }
-// A terminal's stacks: one per "stack" or "stack.<name>" label (a GitHub stack URL, or a PR URL; agents set them with
-// hc label), plus the one its own branch's PR is in. A label whose stack is gone stays as an empty one, to unlink it.
-export function stacksFrom(labels, own, all, stacks = {}) {
+// A terminal's linked groups: one per "stack" or "stack.<name>" label (a GitHub stack URL, or a PR URL; agents set them
+// with hc label), the one its own branch's PR is in (when more than that PR: alone, it is "This worktree"), then one per
+// sub-agent's PR (kids: {pr, via: the sub-agent's name}). A label whose PR is gone stays as an empty group, to unlink it.
+export function stacksFrom(labels, own, all, stacks = {}, kids = []) {
   const out = [], shown = (url) => out.some((s) => s.prs.some((p) => p.url === url));
   for (const [key, url] of Object.entries(labels ?? {})) {
     if (!/^stack(\..+)?$/.test(key) || !url) continue;
@@ -83,23 +90,29 @@ export function stacksFrom(labels, own, all, stacks = {}) {
     if (!seed || !shown(seed.url)) out.push({ key, prs: seed ? chain(seed, all, stacks) : [] });
   }
   if (own && !shown(own.url)) { const prs = chain(own, all, stacks); if (prs.length > 1) out.push({ key: null, prs }); }
+  for (const { pr, via } of kids) if (pr.url !== own?.url && !shown(pr.url)) out.push({ key: null, via, prs: chain(pr, all, stacks) });
   return out;
 }
 {
   const pr = (n, base, stack = null, position = null) => ({ owner: "o/r", url: `u${n}`, branch: `b${n}`, base, stack, position });
-  const all = [pr(1, "main"), pr(2, "b1"), pr(3, "b2"), pr(4, "main"), pr(5, "b4"), pr(7, "b6", 9, 2), pr(6, "main", 9, 1)];
+  const all = [pr(1, "main"), pr(2, "b1"), pr(3, "b2"), pr(4, "main"), pr(5, "b4"), pr(7, "b6", 9, 2), pr(6, "main", 9, 1), pr(9, "main")];
   const gh = { "o/r#9": [{ position: 2, url: "u6" }, { position: 1, url: "u8", state: "MERGED" }, { position: 3, url: "u7" }] };
-  const got = stacksFrom({ "stack.x": "u3", "stack.y": "u5", "stack.z": "u2", stack: "gone", "stack.g": "https://github.com/o/r/stack/9", "stack.g2": "u7", other: "u1" }, all[1], all, gh);
-  if (got.map((s) => s.prs.map((p) => p.url).join("|") || "-").join(" ") !== "u1|u2|u3 u4|u5 - u8|u6|u7"
-    || allStacks(all, gh).map((s) => s.map((p) => p.url).join("|")).join(" ") !== "u8|u6|u7 u1|u2|u3 u4|u5"
-    || allStacks(all, {}).map((s) => s.map((p) => p.url).join("|")).join(" ") !== "u6|u7 u1|u2|u3 u4|u5") throw new Error("stacks self-check failed");
+  const got = stacksFrom({ "stack.x": "u3", "stack.y": "u5", "stack.z": "u2", stack: "gone", "stack.g": "https://github.com/o/r/stack/9", "stack.g2": "u7", other: "u1" },
+    all[1], all, gh, [{ pr: all[7], via: "k" }, { pr: all[0], via: "k" }, { pr: all[1], via: "k" }]);
+  const urls = (list) => list.map((s) => s.map((p) => p.url).join("|") || "-").join(" ");
+  if (urls(got.map((s) => s.prs)) !== "u1|u2|u3 u4|u5 - u8|u6|u7 u9" || got.at(-1).via !== "k"
+    || urls(allGroups(all, gh)) !== "u8|u6|u7 u1|u2|u3 u4|u5 u9"
+    || urls(allGroups(all, {})) !== "u6|u7 u1|u2|u3 u4|u5 u9") throw new Error("stacks self-check failed");
 }
 export function stacksFor(terminal) {
   if (!terminal) return [];
-  const pane = panes().find((p) => p.terminal === terminal), own = prFor({ branch: pane?.branch, cwd: pane?.cwd });
-  return stacksFrom(terminals().find((k) => k.address === terminal)?.labels, own?.state === "OPEN" ? own : null, openPRs(), ghStacks());
+  const all = openPRs(), pane = panes().find((p) => p.terminal === terminal), own = prFor({ branch: pane?.branch, cwd: pane?.cwd });
+  // Every sub-agent below it, finished ones too (their PRs outlive them), with the PR of the worktree it works in.
+  const below = (t) => terminals().filter((k) => k.parent === t).flatMap((k) => [k, ...below(k.address)]);
+  const kids = below(terminal).map((k) => ({ pr: prIn(k.cwd, all), via: k.name ?? k.address })).filter((k) => k.pr);
+  return stacksFrom(terminals().find((k) => k.address === terminal)?.labels, own?.state === "OPEN" ? own : null, all, ghStacks(), kids);
 }
-// Sets a terminal's stack label `key` to `url` (a stack or PR URL; none: unlinks), as an agent would with hc label.
+// Sets a terminal's link label `key` to `url` (a stack or PR URL; none: unlinks), as an agent would with hc label.
 export async function link(terminal, key, url) {
   const r = await hc(["label", terminal, `${key}=${url ?? ""}`]);
   if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim());
@@ -107,8 +120,8 @@ export async function link(terminal, key, url) {
 
 export function showPanel(id) { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
 
-// ---- Views: what a terminal's review shows. Only the Stack pane, [ ] in the review tab and the mode buttons change one
-// (choose, setView); opening or showing a review never does. A chosen PR that is no longer open, or has no local
+// ---- Views: what a terminal's review shows. Only the Linked PRs pane, a click in the PR pane (main.js's launcher),
+// [ ] in the review tab and the mode buttons change one (choose, setView); opening or showing a review never does. A chosen PR that is no longer open, or has no local
 // worktree, falls back to the terminal's own worktree.
 export function viewOf(terminal) {
   const v = (shared("review.views") ?? {})[terminal] ?? {};
@@ -121,7 +134,7 @@ export function setView(terminal, patch) {
   all[terminal] = { ...(all[terminal] ?? {}), ...patch };
   setShared("review.views", all);
 }
-// A stack PR (shown in Branch mode: that PR's own diff), or null for the terminal's own worktree.
+// A linked PR (shown in Branch mode: that PR's own diff), or null for the terminal's own worktree.
 export const choose = (terminal, p) => setView(terminal, p ? { pr: { url: p.url, branch: p.branch, dir: p.dir }, mode: "branch" } : { pr: null });
 
 // What a review shows depends on these; any change starts it over. The PR's base is in it, so a stacked PR's
@@ -153,10 +166,12 @@ export function onScreen() {
   return Boolean(spaces().find((s) => s.active)?.tabs.find((t) => t.name === name)?.active);
 }
 
-// Opens the terminal's review tab, or shows it, at `path` when given, with the file list beside it. It never changes
-// what the review shows. Entries for terminals that are gone are dropped on the way.
-export function openTab(path) {
-  const t = terminalTarget();
+// Opens the terminal's review tab (`terminal`, else the focused one's), or shows it, in that terminal's space, at `path`
+// when given, with the file list beside it. It never changes what the review shows. Entries for terminals that are gone
+// are dropped on the way.
+export function openTab(path, terminal) {
+  const at = terminal && panes().find((p) => p.terminal === terminal), its = at && spaces().find((s) => s.tabs.some((x) => x.id === at.tab));
+  const t = terminal ? { terminal, cwd: at?.cwd, on: its?.machine ?? machineOf(terminal) } : terminalTarget();
   if (!t.terminal) { notify({ title: "Focus a terminal first", body: "A review tab belongs to the terminal it was opened from.", level: "warning" }); return; }
   const live = new Set(terminals().filter((k) => k.state === "live").map((k) => k.address));
   const alive = (obj) => Object.fromEntries(Object.entries(obj ?? {}).filter(([k]) => live.has(k)));
@@ -165,11 +180,13 @@ export function openTab(path) {
   if (path) opens[t.terminal] = { path, at: Date.now() }; else delete opens[t.terminal];
   setShared("review.open", opens);
   setShared("review.views", alive(shared("review.views")));
-  const tabs = alive(tabsOf()), space = spaces().find((s) => s.active);
+  const pane = panes().find((p) => p.terminal === t.terminal), tabs = alive(tabsOf());
+  const space = spaces().find((s) => s.tabs.some((x) => x.id === pane?.tab)) ?? spaces().find((s) => s.active);
+  if (space && !space.active) run("space.select", { id: space.id });
   const existing = tabs[t.terminal] && space?.tabs.find((x) => x.name === tabs[t.terminal].name);
   if (existing) run("tab.select", { id: existing.id });
   else {
-    const pane = panes().find((p) => p.terminal === t.terminal), tab = space?.tabs.find((x) => x.id === pane?.tab);
+    const tab = space?.tabs.find((x) => x.id === pane?.tab);
     let name = `Review · ${tab?.named ? tab.name : pane?.program?.name ?? t.terminal}`;
     // shortcut: tab names tie review tabs to terminals, so renaming a review tab unties it; tie by pane id if Herdr exposes one.
     if (Object.entries(tabs).some(([k, v]) => k !== t.terminal && v.name === name)) name += ` (${t.terminal})`;

@@ -15,9 +15,9 @@ The Herdr window:
 | `herdr-app/layouts/my-main.json` | The window: the stock `main` layout, plus the panes and the status bar badge below |
 | `herdr-app/mods/my-spaces` | Spaces list. A space can link to a Linear project; `cmd-l` opens it in the Linear app |
 | `herdr-app/mods/my-agents` | Agents list. Each row shows its repo, branch, Linear issue and PR (with CI and review state). Sub-agents can open beside the focused pane |
-| `herdr-app/mods/review` | Each agent's review shows one thing: its own worktree, or a PR of its stacks, chosen in the Stack pane. The Changes sidebar lists that review's files (the branch's, the uncommitted ones, or only what changed since your last Send) and the review tab shows every file's diff in one scroll, with line comments sent to the agent. Both show the same, and opening the tab never changes it. For a stack PR, Send tells the agent which PR |
-| `herdr-app/mods/work` | The PR pane, the Linear pane and the status bar badge. The badge polls GitHub and Linear and posts PR alerts |
-| `herdr-app/mods/my-tabs` | The tab bar, with **PRs** (a red dot when a PR needs you), **Stack**, **Linear** and **Changes** buttons on the right. It also handles `cmd-w` and `cmd-shift-s`, because it is always on screen |
+| `herdr-app/mods/review` | Each agent's review shows one thing: its own worktree, or one of its linked PRs, chosen in the Linked PRs pane or by a click in the PR pane. The Changes sidebar lists that review's files (the branch's, the uncommitted ones, or only what changed since your last Send) and the review tab shows every file's diff in one scroll, with line comments sent to the agent. Both show the same, and opening the tab never changes it. For a linked PR, Send tells the agent which PR |
+| `herdr-app/mods/work` | The PR pane, the Linear pane and the status bar badge. The badge polls GitHub and Linear and posts PR alerts. Clicking a PR opens its review in the session it belongs to (on its branch, linking it, or above the sub-agent working on it); with none, or merged, GitHub. `#N` always opens GitHub |
+| `herdr-app/mods/my-tabs` | The tab bar, with **PRs** (a red dot when a PR needs you), **Linked PRs**, **Linear** and **Changes** buttons on the right. It also handles `cmd-w` and `cmd-shift-s`, because it is always on screen |
 | `herdr-app/mods/my-pane` | Each pane's header. After the name it shows the branch's Linear issue and PR. Its close button follows the `cmd-w` rules |
 | `herdr-app/keys.json` | Key bindings (see below) |
 | `herdr-app/CLAUDE.md` | Notes for agents that edit the mods (run `./install.sh` after an edit) |
@@ -70,7 +70,7 @@ Or tell your Claude: "add the Herdr setup from this repo".
 | `cmd-l` | Open the space's Linear project, or link one |
 | `cmd-shift-g` | Review tab for the focused terminal, as you left it |
 | `cmd-shift-i` / `cmd-shift-l` | PR pane / Linear pane (again: hide) |
-| `cmd-shift-k` | Stack pane (again: hide). Stacks are GitHub's (PRs in none are grouped by base branch). An agent's stacks are the ones its `stack.<name>` labels name (`hc label $HC_TERMINAL_ID stack.<name>=<GitHub stack URL>`, or **Link** in the pane), plus the one its own branch is in. Clicking a row (or **This worktree**) chooses what the agent's review shows. In the review tab, `[` / `]` step through the PRs |
+| `cmd-shift-k` | Linked PRs pane (again: hide): the focused agent's PRs, from any repo. They are its own branch's PR, its sub-agents' PRs, and the ones its `stack.<name>` labels name (`hc label $HC_TERMINAL_ID stack.<name>=<PR or GitHub stack URL>`, or **Link** in the pane), each with its stack. Stacks are GitHub's (PRs in none are grouped by base branch). Clicking a row (or **This worktree**) chooses what the agent's review shows. In the review tab, `[` / `]` step through the PRs |
 | `cmd-shift-s` | Open the focused agent's newest sub-agent to the right |
 
 The review tab takes the keyboard when it opens (or after any click in it). Its keys, while no comment is being written
@@ -93,7 +93,7 @@ The review tab takes the keyboard when it opens (or after any click in it). Its 
 - `git`: diffs, worktrees and cleanup. Each GitHub poll also lists each repo's worktrees, to find every PR's local one.
 - `gh`: your PRs, review threads and PR links. `gh` must be logged in.
 - `curl`: Linear's API, with the key read from Keychain.
-- `hc send`: comments to agents. `hc label`: Link and Unlink in the Stack pane.
+- `hc send`: comments to agents. `hc label`: Link and Unlink in the Linked PRs pane.
 - `git add -A` into a copy of the index on each review Send (for Since sent). It is saved as `herdr-review-sent.index`
   in the worktree's git folder, and removing the worktree removes it.
 
