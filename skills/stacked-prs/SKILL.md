@@ -23,8 +23,9 @@ description: Plan, build and maintain a stack of dependent PRs (each PR based on
 ## Build
 
 - Each PR gets its own branch and worktree, made off the branch below (the bottom one off origin/main). The user's
-  Stack review reads each PR from its worktree.
-  `git fetch && git worktree add -b bekzat/<key>-<desc> .worktrees/<key>-<desc> <branch below>`
+  review reads each PR from its worktree. Make it with Worktrunk, which copies `.env` files and `node_modules` in:
+  `git fetch && wt switch -c bekzat/<key>-<desc> --base <branch below> --no-cd --yes` (it lands in
+  `<repo>/.worktrees/<key>-<desc>`)
 - PR title: `[<stack name>] <type>(<scope>): <summary> (<ISSUE-KEY>)`, for example
   `[CAI processor] feat(coding-agent-insights): add the EXTRACT stage (AEI-2748)`.
   - The stack name is 2–3 words for the feature, the same on every PR of the stack. Not the Linear project's name:
@@ -44,18 +45,24 @@ description: Plan, build and maintain a stack of dependent PRs (each PR based on
 
 ## Link the stack to your session (in Herdr)
 
-Once the GitHub stack exists, label your own terminal with its URL, named after the stack:
+The user's Linked PRs pane (⌘⇧K) lists your session's PRs, each with its stack, and review comments from it come to you.
+Your implementers' PRs show there on their own while the implementers exist (sub-agents in their PR's worktree). So
+that the stack stays after you remove them, label your own terminal with its URL once the GitHub stack exists, named
+after the stack:
 
 `hc label $HC_TERMINAL_ID stack.<stack name, kebab-case>=https://github.com/<owner>/<repo>/stack/<number>`
 
-One label per stack, so you can run several. The URL stays the same as the stack grows. The user's Stack pane (⌘⇧K)
-lists them for your session, and review comments from it come to you. To unlink one:
+One label per stack, so you can run several. The URL stays the same as the stack grows. To unlink one:
 `hc label $HC_TERMINAL_ID stack.<name>=`.
 
 ## Review comments
 
-Comments from the Stack review start with `Review comments on PR #N (<branch>, worktree <path>):`. File paths are
-the same in every worktree: work in the named worktree.
+Two kinds come to you, each naming the PR:
+
+- From the user's review: `Review comments on PR #N (<branch>, worktree <path>):`. File paths are the same in every
+  worktree: work in the named worktree.
+- GitHub review threads, sent from the PR pane: `Unresolved review comments on PR #N (<url>):`. They come to you when
+  the PR's implementer isn't open in a pane. Work in that PR's worktree.
 
 1. Small fix: do it yourself in that worktree. Bigger fix: start a fresh implementer there and give it the ticket,
    the PR and the comments. Don't resume the original one with `claude -c`: it takes the newest session in that

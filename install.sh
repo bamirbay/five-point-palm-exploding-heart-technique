@@ -1,7 +1,8 @@
 #!/bin/sh
 # Links this repo's pieces into the places Herdr and Claude read them from. Safe to run again: it only replaces links,
 # never a real file or folder (move yours away first). Re-linking also makes Herdr reload the mods: it watches its own
-# folder, not this repo, so run this after editing anything in herdr-app/.
+# folder, not this repo, so run this after editing anything in herdr-app/. Run it from the main checkout: from a worktree
+# it links everything there. Links moved to another folder take effect after a Herdr restart.
 set -e
 R=$(cd "$(dirname "$0")" && pwd)
 link() { # <path in this repo> <where it goes>

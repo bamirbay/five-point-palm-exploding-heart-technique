@@ -2,3 +2,5 @@
 *.d.ts
 jsconfig.json
 .DS_Store
+# Worktrees made with wt (<repo>/.worktrees/<name>).
+.worktrees/

@@ -49,8 +49,9 @@ The Herdr window:
      missing. Link it there, as Herdr does with `hc`: `ln -s "$(command -v node)" ~/.local/bin/node`.
      No restart needed. Re-link after you switch node versions.
 
-Herdr watches its own folder, not this repo: after editing anything in `herdr-app/`, run `./install.sh` again. Re-linking
-makes Herdr reload.
+Herdr watches its own folder, not this repo: after editing anything in `herdr-app/`, run `./install.sh` again (from the
+main checkout). Re-linking makes Herdr reload. A link moved to another folder, such as a worktree, takes effect only
+after a Herdr restart: see `herdr-app/CLAUDE.md`.
 
 Or tell your Claude: "add the Herdr setup from this repo".
 

@@ -4,7 +4,7 @@ description: Read-only correctness review of the current branch with the ponytai
 command: claude
 ---
 
-Use the ponytail-review skill to review this branch: everything since `git merge-base HEAD origin/HEAD` (fall back to origin/main), including uncommitted and untracked changes.
+Use the ponytail-review skill to review this branch: everything since `git merge-base HEAD <base>`, including uncommitted and untracked changes. `<base>` is `origin/<its PR's base branch>` when it has a PR (`gh pr view --json baseRefName -q .baseRefName`), so a stacked PR is reviewed without the PRs below it; else origin/HEAD (fall back to origin/main).
 
 Read-only: do not edit files, commit, push, or start agents.
 
