@@ -71,7 +71,7 @@ Or tell your Claude: "add the Herdr setup from this repo".
 | `cmd-l` | Open the space's Linear project, or link one |
 | `cmd-shift-g` | Review tab for the focused terminal, as you left it |
 | `cmd-shift-i` / `cmd-shift-l` | PR pane / Linear pane (again: hide) |
-| `cmd-shift-k` | Linked PRs pane (again: hide): the focused agent's PRs, from any repo. They are its own branch's PR, its sub-agents' PRs, and the ones its `stack.<name>` labels name (`hc label $HC_TERMINAL_ID stack.<name>=<PR or GitHub stack URL>`, or **Link** in the pane), each with its stack. Stacks are GitHub's (PRs in none are grouped by base branch). Clicking a row (or **This worktree**) chooses what the agent's review shows. In the review tab, `[` / `]` step through the PRs |
+| `cmd-shift-k` | Linked PRs pane (again: hide): the focused agent's PRs, from any repo, under a heading per repo. They are its own branch's PR, its sub-agents' PRs, and the ones its `stack.<name>` labels name (`hc label $HC_TERMINAL_ID stack.<name>=<PR or GitHub stack URL>`, or **Link** in the pane), each with its stack. Stacks are GitHub's (PRs in none are grouped by base branch). Clicking a row (or **This worktree**) chooses what the agent's review shows. In the review tab, `[` / `]` step through the PRs |
 | `cmd-shift-s` | Open the focused agent's newest sub-agent to the right |
 
 The review tab takes the keyboard when it opens (or after any click in it). Its keys, while no comment is being written
