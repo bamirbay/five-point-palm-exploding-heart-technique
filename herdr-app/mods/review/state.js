@@ -105,7 +105,7 @@ export function groupsFor(terminal) {
   const all = openPRs(), ts = terminals(), pane = panes().find((p) => p.terminal === terminal), own = prFor({ branch: pane?.branch, cwd: pane?.cwd });
   // Every sub-agent below it that Herdr lists, with the PR of the worktree it works in.
   const below = (t) => ts.filter((k) => k.parent === t).flatMap((k) => [k, ...below(k.address)]);
-  const labels = Object.entries(ts.find((k) => k.address === terminal)?.labels ?? {}).filter(([key, url]) => /^stack(\..+)?$/.test(key) && url);
+  const labels = Object.entries(ts.find((k) => k.address === terminal)?.labels ?? {}).filter(([key, url]) => /^stack(\..+)?$/.test(key) && url && url !== own?.url);
   return groupsFrom([
     ...labels.map(([key, url]) => ({ key, url })),
     ...(own?.state === "OPEN" ? [{ pr: own, min: 2 }] : []),
