@@ -39,7 +39,7 @@ description: Plan, build and maintain a stack of dependent PRs (each PR based on
   - each new PR on top: `gh stack link <stack number> <new PR>`.
   We keep one worktree per PR, so we use `gh stack link` and not gh stack's local branch commands (`init`, `add`,
   `rebase`, `sync`).
-- Implementers: `hc run --bg --name <key> --cwd <worktree> claude "<ticket, task>. Report with hc send $HC_TERMINAL_ID when done or stuck."`
+- Implementers: `hc run --bg --name <key> --cwd <worktree> <claude|codex> "<ticket, task>. Report with hc send $HC_TERMINAL_ID when done or stuck."`
   Start a PR's implementer once the PR below it is pushed. Siblings can run in parallel.
 - Fix review findings in the PR below with new commits on top. Don't amend or rebase a PR that others build on.
 
@@ -65,8 +65,8 @@ Two kinds come to you, each naming the PR:
   the PR's implementer isn't open in a pane. Work in that PR's worktree.
 
 1. Small fix: do it yourself in that worktree. Bigger fix: start a fresh implementer there and give it the ticket,
-   the PR and the comments. Don't resume the original one with `claude -c`: it takes the newest session in that
-   folder, which can be a reviewer's.
+   the PR and the comments. Don't resume the original one with `claude -c` or `codex resume --last`: they take the
+   newest session in that folder, which can be a reviewer's.
 2. Commit on top and push.
 3. Restack every PR above it, bottom up. In each one's worktree: `git rebase <branch below>`, run the tests it
    touches, then `git push --force-with-lease`. (`git rebase --update-refs` skips branches checked out in other

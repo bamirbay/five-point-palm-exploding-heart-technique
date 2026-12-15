@@ -1,6 +1,7 @@
 # Five Point Palm Exploding Heart Technique
 
-My agent setup: a Herdr window for working with coding agents, plus the Claude instructions and skills it relies on.
+My agent setup: a Herdr window for working with coding agents, plus the agent rules and skills it relies on, for both
+Claude Code and Codex.
 
 The Herdr window:
 - **Spaces** are projects. Each space can link to a Linear project.
@@ -21,10 +22,12 @@ The Herdr window:
 | `herdr-app/mods/my-pane` | Each pane's header. After the name it shows the branch's Linear issue and PR. Its close button follows the `cmd-w` rules |
 | `herdr-app/keys.json` | Key bindings (see below) |
 | `herdr-app/CLAUDE.md` | Notes for agents that edit the mods (run `./install.sh` after an edit) |
-| `AGENTS.md` | Global agent instructions, with the Herdr rules (sub-agents, reviewers). `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` link here |
-| `skills/` | Claude skills, each linked from `~/.claude/skills/`. handoff writes a handoff to `~/Developer/scratch/<date>-<topic>.md` and prints the `cd <worktree> && claude "..."` line for the next agent. grill-me (from mattpocock/skills), find-skills (vercel-labs/skills) and thermo-nuclear-code-quality-review (cursor/plugins) are copies of third-party skills: to update one, copy it again from its source |
+| `AGENTS.md` | Global agent instructions for both harnesses: repo nicknames, and the Herdr rules (helpers, reviewers). `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` link here |
+| `skills/` | Skills, each linked from `~/.claude/skills/` (Claude Code) and `~/.agents/skills/` (Codex). handoff writes a handoff to `~/Developer/scratch/<date>-<topic>.md` and prints the `cd <worktree> && claude "..."` line for the next agent. grill-me (from mattpocock/skills), find-skills (vercel-labs/skills) and thermo-nuclear-code-quality-review (cursor/plugins) are copies of third-party skills: to update one, copy it again from its source |
 | `worktrunk/config.toml` | Worktrunk (`wt`) settings: worktrees go to `<repo>/.worktrees/<branch without bekzat/>` (Herdr finds PRs by that path), and a hook copies ignored `.env` files and `node_modules` in (not `.venv`), then runs `~/Developer/tools/setup-worktree-env` |
 | `herdr-core/templates/` | The two PR reviewers, as `hc` templates. They need the `ponytail-review` skill (ponytail plugin) and `thermo-nuclear-code-quality-review` |
+| `bin/gh` | `gh` for agents in any harness: in a Herdr terminal, a PR an agent opens with `gh pr create` is linked to it (the Linked PRs label). Linked to `~/.local/bin/gh` |
+| `claude/settings.json` | Claude Code settings this repo owns: the extra folders (`~/Developer/scratch`, `notes`, `repos`) and a hook that, in Herdr, sends delegation to `hc run` instead of the Agent tool (Explore and web-fetch still work). install.sh merges it into `~/.claude/settings.json` and gives Codex the same folders as `writable_roots` |
 | `install.sh` | Links everything into place (see Install) |
 
 ## Install
@@ -32,7 +35,9 @@ The Herdr window:
 1. Clone this repo anywhere and run `./install.sh`. It links each piece where Herdr and Claude read it:
    - `herdr-app/keys.json`, `layouts/*.json` and each mod → `~/.config/herdr-app/`
    - `herdr-core/templates/*.md` → `~/.config/herdr-core/templates/`
-   - `AGENTS.md` → `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and each skill → `~/.claude/skills/`
+   - `AGENTS.md` → `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and each skill → `~/.claude/skills/` and `~/.agents/skills/`
+   - `bin/gh` → `~/.local/bin/gh`
+   - `claude/settings.json` merged into `~/.claude/settings.json`, and its folders into `writable_roots` in `~/.codex/config.toml`
    - `worktrunk/config.toml` → `~/.config/worktrunk/config.toml` (install with `brew install worktrunk && wt config shell install`)
 
    It never replaces a real file: move yours away first (merge your own `keys.json` and `CLAUDE.md` into the repo's).

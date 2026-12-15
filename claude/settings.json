@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "additionalDirectories": [
+      "~/Developer/scratch",
+      "~/Developer/notes",
+      "~/Developer/repos"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -z \"$HC_TERMINAL_ID\" ] || jq -e '.tool_input.subagent_type | IN(\"Explore\", \"web-fetch\")' >/dev/null || { echo 'In Herdr, delegate to a Herdr terminal, not the Agent tool (Explore and web-fetch are fine): hc run --bg --name <name> --cwd <dir> claude \"<task>. Report with hc send $HC_TERMINAL_ID when done or stuck.\" Check hc templates first. Manual: hc --skill.' >&2; exit 2; }"
+          }
+        ]
+      }
+    ]
+  }
+}

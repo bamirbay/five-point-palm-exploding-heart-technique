@@ -1,0 +1,17 @@
+#!/bin/sh
+# gh, plus one thing: in a Herdr terminal, a PR that an agent opens (`gh pr create`, its output not a terminal) is
+# linked to that agent with the label the Linked PRs pane's Link button sets. It works the same in every harness.
+# install.sh links it to ~/.local/bin/gh, which comes before Homebrew on PATH.
+me=$(readlink -f "$0") real=
+IFS=:; for d in $PATH; do [ -x "$d/gh" ] && [ "$(readlink -f "$d/gh")" != "$me" ] && { real=$d/gh; break; }; done; unset IFS
+[ -n "$real" ] || { echo "gh: no gh on PATH besides $me" >&2; exit 127; }
+# A person at a terminal keeps gh's prompts: only agents' calls, whose output is piped, are captured.
+[ "$1 $2" = "pr create" ] && [ -n "$HC_TERMINAL_ID" ] && [ ! -t 1 ] || exec "$real" "$@"
+out=$("$real" "$@"); code=$?
+[ -n "$out" ] && printf '%s\n' "$out"
+u=$(printf '%s' "$out" | grep -oE 'https://github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+' | tail -1)
+if [ "$code" = 0 ] && [ -n "$u" ]; then
+  r=${u#https://github.com/*/}
+  hc label "$HC_TERMINAL_ID" "stack.${r%%/*}-${u##*/}=$u" >/dev/null || echo "gh: could not link $u to $HC_TERMINAL_ID" >&2
+fi
+exit "$code"

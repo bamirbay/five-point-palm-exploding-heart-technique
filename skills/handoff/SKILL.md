@@ -22,4 +22,6 @@ When done, print the full path and a ready-to-run line that starts the next agen
 cd <worktree> && claude "Read <full handoff path> and continue from Next step."
 ```
 
+For Codex, the same line with `codex` in place of `claude`.
+
 Do not start that agent unless the user asks.

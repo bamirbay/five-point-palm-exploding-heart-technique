@@ -7,6 +7,12 @@ Keep replies short. Answer or result first, in a few lines. No recaps of what I 
 - Worktree: off the default branch (`origin/main`; `origin/master` in some repos) with Worktrunk: `git fetch && wt switch -c bekzat/<name> --base origin/main --no-cd --yes`. It lands in `<repo>/.worktrees/<everything after bekzat/>` with `.env` files and `node_modules` copied in. Never edit the main checkout; don't `git pull` it unless asked.
 - Work that needs more than one PR: use the `stacked-prs` skill.
 
+# Repos
+They are in `~/Developer/repos/<repo>`. When I name a repo, by its name or a nickname, I mean that one: read its
+`AGENTS.md` (or `CLAUDE.md`) before you work there, and change it in a worktree of that repo, not in its main checkout.
+Nicknames: `cqs` centralized-query-service, `llmp` llm-perception, `mllmp` modal-llm-perception, `webv2` web-v2,
+`ces` centralized-event-service, `mcp` profound-mcp.
+
 # Code
 Write code in ponytail mode (the `ponytail` skill): the smallest complete change.
 
@@ -16,7 +22,9 @@ or styling and animation values. Run the relevant existing checks, and check vis
 tests only when the change's risk justifies it.
 
 # In Herdr (when `$HC_TERMINAL_ID` is set)
-- For parallel work, read `hc --skill` first, then start helpers with `hc run --bg --name <name> --cwd <worktree> claude "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."`
+- For parallel work, read `hc --skill` first, then start helpers with `hc run --bg --name <name> --cwd <worktree> <claude|codex> "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."`
+  (your own CLI unless I name the other). Use these helpers, not your harness's built-in sub-agents: I can watch and
+  steer a Herdr terminal. Quick read-only searches can stay with your own sub-agents.
 - The user's review comments on a helper's PR can come to you. They name the PR, and its worktree or URL: fix them in
   that worktree, or start a fresh helper there.
 - Before opening a PR (not on every change): start both reviewers in parallel, then wait on each by name until both
