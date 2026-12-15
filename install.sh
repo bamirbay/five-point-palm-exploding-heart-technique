@@ -26,6 +26,7 @@ for d in "$R"/skills/*/; do d=${d%/}; link "skills/${d##*/}" ~/.claude/skills/"$
 # Tools for agents in any harness (bin/gh), ahead of Homebrew on PATH.
 for f in "$R"/bin/*; do link "bin/${f##*/}" ~/.local/bin/"${f##*/}"; done
 
+link claude/file-suggestion.sh ~/.claude/file-suggestion.sh
 S=~/.claude/settings.json
 [ -f "$S" ] || echo '{}' > "$S"
 jq -s '.[0] * .[1]' "$S" "$R/claude/settings.json" > "$S.new" && mv "$S.new" "$S" && echo "merged claude/settings.json into $S"

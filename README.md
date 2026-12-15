@@ -28,6 +28,7 @@ The Herdr window:
 | `herdr-core/templates/` | The two PR reviewers, as `hc` templates. They need the `ponytail-review` skill (ponytail plugin) and `thermo-nuclear-code-quality-review` |
 | `bin/gh` | `gh` for agents in any harness: in a Herdr terminal, a PR an agent opens with `gh pr create` is linked to it (the Linked PRs label). Linked to `~/.local/bin/gh` |
 | `claude/settings.json` | Claude Code settings this repo owns: the extra folders (`~/Developer/scratch`, `notes`, `repos`) and a hook that, in Herdr, sends delegation to `hc run` instead of the Agent tool (Explore and web-fetch still work). install.sh merges it into `~/.claude/settings.json` and gives Codex the same folders as `writable_roots` |
+| `claude/file-suggestion.sh` | Claude's `@` autocomplete, in place of the built-in one: the project's files and folders plus `~/Developer/scratch` and `notes`, ranked by `fzf`. Folders that have each word you typed come first. Linked to `~/.claude/file-suggestion.sh`; `--self-check` tests it |
 | `install.sh` | Links everything into place (see Install) |
 
 ## Install
@@ -36,7 +37,8 @@ The Herdr window:
    - `herdr-app/keys.json`, `layouts/*.json` and each mod → `~/.config/herdr-app/`
    - `herdr-core/templates/*.md` → `~/.config/herdr-core/templates/`
    - `AGENTS.md` → `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and each skill → `~/.claude/skills/` and `~/.agents/skills/`
-   - `bin/gh` → `~/.local/bin/gh`
+   - `bin/gh` → `~/.local/bin/gh`, and `claude/file-suggestion.sh` → `~/.claude/file-suggestion.sh` (needs
+     `brew install fd fzf`)
    - `claude/settings.json` merged into `~/.claude/settings.json`, and its folders into `writable_roots` in `~/.codex/config.toml`
    - `worktrunk/config.toml` → `~/.config/worktrunk/config.toml` (install with `brew install worktrunk && wt config shell install`)
 
