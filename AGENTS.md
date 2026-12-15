@@ -10,8 +10,14 @@ Keep replies short. Answer or result first, in a few lines. No recaps of what I 
 # Repos
 They are in `~/Developer/repos/<repo>`. When I name a repo, by its name or a nickname, I mean that one: read its
 `AGENTS.md` (or `CLAUDE.md`) before you work there, and change it in a worktree of that repo, not in its main checkout.
-Nicknames: `cqs` centralized-query-service, `llmp` llm-perception, `mllmp` modal-llm-perception, `webv2` web-v2,
-`ces` centralized-event-service, `mcp` profound-mcp.
+Nicknames (`web` and `lumon` go by their names):
+- `cqs` centralized-query-service, `ces` centralized-event-service, `aas` agent-analytics-services, `authz`
+  authorization-service, `onb` onboarding-service
+- `llmp` llm-perception, `mllmp` modal-llm-perception, `presearch` prompt-research, `magi` magi-cortex, `aimp`
+  aim-projects
+- `webv2` web-v2, `pdocs` public-docs, `pmcp` profound-mcp, `cpm` claude-plugin-marketplace
+- `iap` infra-aws-platform, `imon` infra-monitoring, `itool` infra-tooling
+- `fpp` this setup repo, in `~/Developer/personal/five-point-palm-exploding-heart-technique`
 
 # Code
 Write code in ponytail mode (the `ponytail` skill): the smallest complete change.
