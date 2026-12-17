@@ -4,8 +4,6 @@ description: Read-only correctness review of the current branch with the ponytai
 command: claude
 ---
 
-Use the ponytail-review skill to review this branch: everything since `git merge-base HEAD <base>`, including uncommitted and untracked changes. `<base>` is `origin/<its PR's base branch>` when it has a PR (`gh pr view --json baseRefName -q .baseRefName`), so a stacked PR is reviewed without the PRs below it; else origin/HEAD (fall back to origin/main).
-
-Read-only: do not edit files, commit, push, or start agents.
+Use the `review-correctness` skill.
 
 When done, if the task below names a terminal (like t7 or `Report to t7`), send the full report there with `hc send <terminal> "<report>"`. Otherwise write the report here.
